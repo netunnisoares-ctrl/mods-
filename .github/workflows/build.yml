@@ -1,0 +1,48 @@
+name: Gerar BLX Client
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Baixar o zip
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/contents/BLX-para-GitHub.zip" -H "Accept: application/vnd.github.raw" > BLX-para-GitHub.zip
+      - name: Extrair o zip
+        run: 7z x -y BLX-para-GitHub.zip
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 8
+          java-package: jre
+      - name: Copiar o Java 8
+        shell: bash
+        run: cp -r "$JAVA_HOME" launcher/jre
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: |
+            8
+            17
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Compilar o mod
+        shell: bash
+        run: bash gradlew build
+      - name: Juntar Forge e mod
+        shell: bash
+        run: |
+          mkdir launcher/blx
+          cp build/libs/*.jar launcher/blx/blxclient.jar
+          V=1.8.9-11.15.1.2318-1.8.9
+          curl -fL -o launcher/blx/forge.jar https://maven.minecraftforge.net/net/minecraftforge/forge/$V/forge-$V-universal.jar
+      - name: Gerar o exe
+        working-directory: launcher
+        run: |
+          npm ci
+          npx electron-builder --win portable --x64 --publish never
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BLX-Client
+          path: launcher/dist/BLX-Client.exe
